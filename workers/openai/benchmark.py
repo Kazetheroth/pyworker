@@ -166,9 +166,24 @@ class Benchmark:
     generator: Optional[Callable[[], dict]] = None
 
 
+def _env_int(name: str, default: int) -> int:
+    try:
+        value = int(os.environ.get(name) or default)
+    except ValueError:
+        print(f"WARNING: {name}={os.environ[name]!r} is not a whole number; using {default}", flush=True)
+        return default
+    return max(1, value)
+
+
+# Light benchmark for the text routes: the upstream 10 x 3 requests of 500 tokens take minutes on a
+# large model, and the worker is not ready until they finish (a cold start a player waits for).
+# Requests keep their 500 tokens so that the score stays in the same units (core.BENCHMARK_MAX_TOKENS).
+TEXT_BENCHMARK_CONCURRENCY = _env_int("BENCHMARK_CONCURRENCY", 2)
+TEXT_BENCHMARK_RUNS = _env_int("BENCHMARK_RUNS", 1)
+
 BENCHMARKS = {
-    routes.COMPLETIONS: Benchmark(10, 3, completions_benchmark_generator),
-    routes.CHAT: Benchmark(10, 3, chat_benchmark_generator),
+    routes.COMPLETIONS: Benchmark(TEXT_BENCHMARK_CONCURRENCY, TEXT_BENCHMARK_RUNS, completions_benchmark_generator),
+    routes.CHAT: Benchmark(TEXT_BENCHMARK_CONCURRENCY, TEXT_BENCHMARK_RUNS, chat_benchmark_generator),
     routes.EMBEDDINGS: Benchmark(10, 3, embeddings_benchmark_generator),
     routes.RERANK: Benchmark(10, 3, rerank_benchmark_generator),
     routes.SCORE: Benchmark(10, 3, score_benchmark_generator),
